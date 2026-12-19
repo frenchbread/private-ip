@@ -33,6 +33,11 @@ const PRIVATE_IP_RANGES = [
 
 const NETMASK_RANGES = PRIVATE_IP_RANGES.map(ip_range => new Netmask(ip_range))
 
+// NAT64 well-known prefix (RFC 6052). Matched on the parsed address so the
+// hex-tail form (64:ff9b::7f00:1) is treated like the dotted form
+// (64:ff9b::127.0.0.1). URL parsers rewrite the dotted form to the hex one.
+const NAT64_PREFIX = parse('64:ff9b::')
+
 function ipv4_check (ip_addr: string) {
   for (let r of NETMASK_RANGES) {
     if (r.contains(ip_addr)) return true
@@ -41,8 +46,15 @@ function ipv4_check (ip_addr: string) {
   return false
 }
 
+function is_nat64 (ip_addr: string) {
+  if (!is_valid(ip_addr)) return false
+  const parsed = parse(ip_addr)
+  return parsed.kind() === 'ipv6' && parsed.match(NAT64_PREFIX, 96)
+}
+
 function ipv6_check (ip_addr: string) {
-  return /^::$/.test(ip_addr) ||
+  return is_nat64(ip_addr) ||
+    /^::$/.test(ip_addr) ||
     /^::1$/.test(ip_addr) ||
     /^::f{4}:([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$/.test(ip_addr) ||
     /^::f{4}:0.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$/.test(ip_addr) ||
